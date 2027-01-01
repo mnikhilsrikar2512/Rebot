@@ -5,7 +5,7 @@ import pytest
 
 from chatbot_api.config import settings
 from chatbot_api.services import fact_selector
-from tests.test_api import auth_header, client
+from test_api import auth_header, client
 
 CONTEXT = {
     "overview": "Income INR 90,000, expense INR 60,000, net INR 30,000 this month.",
