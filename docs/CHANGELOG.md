@@ -4,6 +4,8 @@ All notable changes to the documentation are tracked in this file.
 
 ## [Unreleased]
 
+- Added optional local language model support for `/v1/chat` (`CHATBOT_MODEL`). The model picks which account facts answer the question, and templates remain the fallback.
+- `usage.model` now reports what produced the answer: the model name, or `templates`.
 - Added existing-site JWT integration support via claim mapping (`CHATBOT_JWT_CLAIM_*`) and issuer/audience validation config.
 - Added optional local-login disable switch (`CHATBOT_LOCAL_LOGIN_ENABLED`) for production integration mode.
 - Made `/v1/chat` scope fields optional so tenant/user can be derived directly from authentication context.

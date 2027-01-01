@@ -4,8 +4,9 @@ from chatbot_api.config import settings
 from chatbot_api.normalizer import normalize_user_text
 from chatbot_api.schemas import ChatRequest, ChatResponse, Citation, ResponseMessage, Usage
 from chatbot_api.services.domain_policy import domain_policy
+from chatbot_api.services.fact_selector import answer_from_facts
 from chatbot_api.services.memory import memory_store
-from chatbot_api.services.model_runtime import runtime
+from chatbot_api.services.model_runtime import TEMPLATE_MODEL, runtime
 from chatbot_api.services.response_formatter import OUT_OF_SCOPE_MESSAGE
 from chatbot_api.services.tenant_settings import tenant_settings_service
 
@@ -50,7 +51,7 @@ class ChatOrchestrator:
                 usage=Usage(
                     input_tokens=max(1, len(request.message.content.split())),
                     output_tokens=max(1, len(message.split())),
-                    model=runtime.model_name,
+                    model=TEMPLATE_MODEL,
                 ),
                 warnings=[f"domain_scope_blocked:{domain}"],
             )
@@ -69,7 +70,7 @@ class ChatOrchestrator:
                 usage=Usage(
                     input_tokens=max(1, len(request.message.content.split())),
                     output_tokens=max(1, len(message.split())),
-                    model=runtime.model_name,
+                    model=TEMPLATE_MODEL,
                 ),
                 warnings=["admin_only_website_improvement", f"adapter_mode:{self.mode}"],
             )
@@ -113,13 +114,24 @@ class ChatOrchestrator:
         if asks_admin_scope and role != "admin":
             raise AdminScopeError("Admin access required for platform-level queries")
 
+        tenant_settings = tenant_settings_service.get_settings(request.tenant_id)
         content, confidence, missing_fields = runtime.generate_account_response(
             normalized_query=normalized,
             user_context=user_context,
             insights=domain_entities,
             verbose=request.verbose,
-            runtime_settings=tenant_settings_service.get_settings(request.tenant_id).model_dump(),
+            runtime_settings=tenant_settings.model_dump(),
         )
+        model_used = TEMPLATE_MODEL
+        # Verbose requests keep the template, which also explains its recommendations.
+        if settings.model_name and not missing_fields and not request.verbose:
+            answer = answer_from_facts(
+                request.message.content, user_context, tenant_settings.max_recommendations
+            )
+            if answer:
+                content, model_used = answer, settings.model_name
+            else:
+                warnings.append("model_unavailable_fallback_templates")
 
         policy = self.adapter.policy_checks(
             input_text=request.message.content,
@@ -129,6 +141,7 @@ class ChatOrchestrator:
         if not policy["allowed"]:
             content = "I cannot help with requests that attempt to access data outside your account scope."
             confidence = 0.99
+            model_used = TEMPLATE_MODEL
             warnings.append(policy["reason"])
 
         warnings.append(f"adapter_mode:{self.mode}")
@@ -145,7 +158,7 @@ class ChatOrchestrator:
             usage=Usage(
                 input_tokens=max(1, len(request.message.content.split())),
                 output_tokens=max(1, len(content.split())),
-                model=runtime.model_name,
+                model=model_used,
             ),
             warnings=warnings,
         )

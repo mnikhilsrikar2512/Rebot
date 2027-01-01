@@ -1,6 +1,7 @@
 import re
 
-from chatbot_api.config import settings
+# Reported as the model when no language model wrote the answer.
+TEMPLATE_MODEL = "templates"
 
 
 class LocalModelRuntime:
@@ -122,10 +123,6 @@ class LocalModelRuntime:
 
         confidence = 0.9 if not missing_fields else 0.65
         return ("\n".join(lines), confidence, missing_fields)
-
-    @property
-    def model_name(self) -> str:
-        return settings.default_model
 
 
 runtime = LocalModelRuntime()
