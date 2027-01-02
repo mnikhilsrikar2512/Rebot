@@ -74,7 +74,7 @@ Response example (non-stream):
   "usage": {
     "input_tokens": 912,
     "output_tokens": 134,
-    "model": "qwen2.5-7b-instruct"
+    "model": "gemma3:4b"
   },
   "warnings": []
 }

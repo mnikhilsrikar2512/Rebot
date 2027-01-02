@@ -46,7 +46,10 @@ class Settings(BaseModel):
     cors_allowed_origins: str = os.getenv("CHATBOT_CORS_ALLOWED_ORIGINS", "")
     trusted_hosts: str = os.getenv("CHATBOT_TRUSTED_HOSTS", "")
     security_headers_enabled: bool = _bool_env("CHATBOT_SECURITY_HEADERS_ENABLED", True)
-    default_model: str = "qwen2.5-7b-instruct"
+    # Name of an Ollama model, such as llama3.2:3b. Empty means answers use templates only.
+    model_name: str = os.getenv("CHATBOT_MODEL", "").strip()
+    ollama_url: str = os.getenv("CHATBOT_OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
+    model_timeout_seconds: float = float(os.getenv("CHATBOT_MODEL_TIMEOUT_SECONDS", "30"))
     enable_strict_grounding_default: bool = True
     jwt_secret: str | None = os.getenv("CHATBOT_JWT_SECRET")
     jwt_algorithm: str = os.getenv("CHATBOT_JWT_ALGORITHM", "HS256")

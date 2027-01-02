@@ -51,6 +51,7 @@ from chatbot_api.schemas import (
     ResponseMessage,
     Usage,
 )
+from chatbot_api.services.model_runtime import TEMPLATE_MODEL
 from chatbot_api.services.orchestrator import AdapterRuntimeError, AdminScopeError, TenantScopeError, orchestrator
 from chatbot_api.services.metrics import metrics_store
 from chatbot_api.services.external_research import external_research_service
@@ -512,7 +513,7 @@ def chat(
                 usage=Usage(
                     input_tokens=max(1, len(request.message.content.split())),
                     output_tokens=max(1, len(message.split())),
-                    model=settings.default_model,
+                    model=TEMPLATE_MODEL,
                 ),
                 warnings=[*result.warnings, "auto_routed_v2"],
             )
@@ -859,7 +860,7 @@ def usage(auth: AuthContext = Depends(require_auth)) -> dict[str, Any]:
         "tenant_id": auth.tenant_id,
         "sessions": session_count,
         "messages": 0,
-        "model": settings.default_model,
+        "model": settings.model_name or TEMPLATE_MODEL,
         "adapter_mode": adapter_mode(),
     }
 

@@ -159,7 +159,7 @@ def test_session_create_and_chat_with_noisy_text() -> None:
     payload = response.json()
     assert payload["needs_clarification"] is False
     assert "Alex" in payload["message"]["content"]
-    assert payload["usage"]["model"] == "qwen2.5-7b-instruct"
+    assert payload["usage"]["model"] == "templates"
 
 
 def test_v1_chat_verbose_true_adds_explanation() -> None:
