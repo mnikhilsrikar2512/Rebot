@@ -3,86 +3,73 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Chatbot</title>
+    <title>Rebot</title>
+    <link rel="icon" href="/assets/icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/assets/chatbot.css" />
   </head>
   <body>
-    <main class="app-shell">
-      <section class="panel auth-panel">
-        <h1>Website Chatbot</h1>
-        <p class="muted">Sign in and chat with your API in real time.</p>
+    <main id="signInView" class="sign-in">
+      <div class="intro">
+        <p class="brand"><img src="/assets/icon.svg" alt="" width="36" height="36" />Rebot</p>
+        <h1>Ask your account a question. Get only what it knows.</h1>
+        <p>Every answer is built from facts in your own account, never from anyone else's.</p>
+      </div>
+      <form id="loginForm" class="login-form">
+        <h2>Sign in</h2>
+        <label>Workspace <input id="tenantId" type="text" value="tnt_demo" required /></label>
+        <label>Email <input id="email" type="email" value="john@test.local" autocomplete="username" required /></label>
+        <label>Password <input id="password" type="password" value="User@123" autocomplete="current-password" required /></label>
+        <button id="loginBtn" type="submit">Sign in</button>
+        <p class="hint">The demo account is filled in for you.</p>
+      </form>
+    </main>
 
-        <div id="status" class="status">Signed out</div>
-        <div id="error" class="error" hidden></div>
+    <main id="chatView" class="chat" hidden>
+      <aside class="account">
+        <p class="brand"><img src="/assets/icon.svg" alt="" width="28" height="28" />Rebot</p>
+        <div class="who">
+          <h1 id="accountName"></h1>
+          <p id="status"></p>
+        </div>
+        <div class="prompts">
+          <h2>Try asking</h2>
+          <button type="button" data-prompt="How can I save money?">How can I save money?</button>
+          <button type="button" data-prompt="What is my score and what am I doing well?">What is my score and what am I doing well?</button>
+          <button type="button" data-prompt="Where is my money going?">Where is my money going?</button>
+        </div>
+        <div class="mode">
+          <label for="modeSelect">Answer from</label>
+          <select id="modeSelect">
+            <option value="auto" selected>Whichever fits</option>
+            <option value="chat">My account</option>
+            <option value="research">The website</option>
+          </select>
+          <p id="modeHint" class="hint"></p>
+          <label id="streamWrap" class="check" hidden><input id="streamToggle" type="checkbox" /> Show the answer as it arrives</label>
+        </div>
+        <div class="session">
+          <button id="clearBtn" type="button" class="quiet">Clear chat</button>
+          <button id="logoutBtn" type="button" class="quiet">Sign out</button>
+        </div>
+        <!-- Website sources are filled from the workspace's preset. -->
+        <div hidden>
+          <select id="presetSelect" aria-label="Website preset"></select>
+          <input id="sourceUrl" aria-label="Website page" />
+          <textarea id="sourceUrls" aria-label="More website pages"></textarea>
+        </div>
+      </aside>
 
-        <div class="grid">
-          <label>
-            Tenant ID
-            <input id="tenantId" value="tnt_demo" />
-          </label>
-          <label>
-            Email
-            <input id="email" value="john@test.local" />
-          </label>
-        </div>
-
-        <label>
-          Password
-          <input id="password" type="password" value="User@123" />
-        </label>
-
-        <div class="row">
-          <button id="loginBtn" type="button">Login</button>
-          <button id="logoutBtn" type="button" class="secondary">Logout</button>
-          <button id="clearBtn" type="button" class="secondary">Clear Chat</button>
-        </div>
-      </section>
-
-      <section class="panel chat-panel">
-        <div class="chat-controls">
-          <label>
-            Mode
-            <select id="modeSelect">
-              <option value="auto">Auto</option>
-              <option value="chat">V1 Chat</option>
-              <option value="research">V2 Research</option>
-            </select>
-          </label>
-          <label id="presetWrap" class="is-hidden">
-            Website Preset
-            <select id="presetSelect">
-              <option value="custom">Custom (manual)</option>
-            </select>
-          </label>
-          <label id="streamWrap" class="inline-check">
-            <input id="streamToggle" type="checkbox" checked />
-            Stream V1 Replies
-          </label>
-          <label id="sourceWrap" class="is-hidden">
-            Primary Source URL
-            <input id="sourceUrl" placeholder="https://example.com/article" />
-          </label>
-          <label id="sourceListWrap" class="is-hidden full-width">
-            Additional Source URLs (one per line)
-            <textarea id="sourceUrls" rows="3" placeholder="https://example.com/page-1&#10;https://example.com/page-2"></textarea>
-          </label>
-        </div>
-        <p id="modeHint" class="mode-hint"></p>
-        <div class="quick-prompts" aria-label="Quick prompts">
-          <button type="button" class="chip" data-prompt="Where am I likely overspending, and what should I cut first?">Overspending</button>
-          <button type="button" class="chip" data-prompt="Compare my spending pattern to last month and suggest corrections.">Compare Month</button>
-          <button type="button" class="chip" data-prompt="Give me 3 precise corrections for this month.">Precise Corrections</button>
-        </div>
-        <div id="messages" class="messages">
-          <article class="bubble assistant">Hello. Log in and ask me anything about your tenant data.</article>
-        </div>
+      <section class="conversation" aria-label="Conversation">
+        <div id="messages" class="messages" aria-live="polite"></div>
         <form id="composer" class="composer">
-          <textarea id="messageInput" rows="2" placeholder="Type your message..."></textarea>
+          <label class="visually-hidden" for="messageInput">Your question</label>
+          <textarea id="messageInput" rows="1" placeholder="Ask about your account"></textarea>
           <button id="sendBtn" type="submit">Send</button>
         </form>
       </section>
     </main>
 
+    <p id="error" class="error" role="alert" hidden></p>
     <script type="module" src="/assets/chatbot.js"></script>
   </body>
-  </html>
+</html>

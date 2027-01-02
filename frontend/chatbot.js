@@ -10,6 +10,7 @@ const emailEl = document.getElementById("email");
 const passwordEl = document.getElementById("password");
 const statusEl = document.getElementById("status");
 const errorEl = document.getElementById("error");
+const loginFormEl = document.getElementById("loginForm");
 const loginBtn = document.getElementById("loginBtn");
 const logoutBtn = document.getElementById("logoutBtn");
 const clearBtn = document.getElementById("clearBtn");
@@ -18,16 +19,17 @@ const messageInputEl = document.getElementById("messageInput");
 const messagesEl = document.getElementById("messages");
 const sendBtn = document.getElementById("sendBtn");
 const modeSelectEl = document.getElementById("modeSelect");
-const presetWrapEl = document.getElementById("presetWrap");
 const presetSelectEl = document.getElementById("presetSelect");
 const streamToggleEl = document.getElementById("streamToggle");
 const streamWrapEl = document.getElementById("streamWrap");
-const sourceWrapEl = document.getElementById("sourceWrap");
 const sourceUrlEl = document.getElementById("sourceUrl");
-const sourceListWrapEl = document.getElementById("sourceListWrap");
 const sourceUrlsEl = document.getElementById("sourceUrls");
 const modeHintEl = document.getElementById("modeHint");
-const quickPromptEls = Array.from(document.querySelectorAll(".chip[data-prompt]"));
+const quickPromptEls = Array.from(document.querySelectorAll("[data-prompt]"));
+const signInViewEl = document.getElementById("signInView");
+const chatViewEl = document.getElementById("chatView");
+const accountNameEl = document.getElementById("accountName");
+const FACT_LABEL = /^(Suggestion|Going well): (.+)$/;
 
 function parseSourceUrls(raw) {
   const seen = new Set();
@@ -99,29 +101,25 @@ function showError(message) {
 }
 
 function updateStatus() {
-  if (!state.profile) {
-    statusEl.textContent = "Signed out";
-    return;
-  }
-  statusEl.textContent = `Signed in as ${state.profile.user_id} (${state.profile.role})`;
+  const signedIn = Boolean(state.profile);
+  signInViewEl.hidden = signedIn;
+  chatViewEl.hidden = !signedIn;
+  if (!signedIn) return;
+  accountNameEl.textContent = state.profile.name || state.profile.email;
+  statusEl.textContent = `${state.profile.role === "admin" ? "Admin" : "Member"} at ${state.profile.tenant_id}`;
 }
 
+const MODE_HINTS = {
+  auto: "Rebot decides whether your account or the website answers best.",
+  chat: "Answers come only from your own account.",
+  research: "Answers come from the website's own pages.",
+};
+
 function updateModeUI() {
-  const isResearch = modeSelectEl.value === "research";
-  const isAuto = modeSelectEl.value === "auto";
-  presetWrapEl.classList.add("is-hidden");
-  sourceWrapEl.classList.add("is-hidden");
-  sourceListWrapEl.classList.add("is-hidden");
-  streamWrapEl.classList.toggle("is-hidden", isResearch || isAuto);
-  if (isResearch) {
-    streamToggleEl.checked = false;
-    modeHintEl.textContent = "Current mode: V2 Research. Website context is auto-applied from predefined domain presets.";
-  } else if (isAuto) {
-    streamToggleEl.checked = false;
-    modeHintEl.textContent = "Current mode: Auto. The API routes complex requests to V2 automatically.";
-  } else {
-    modeHintEl.textContent = `Current mode: V1 Chat. Streaming ${streamToggleEl.checked ? "on" : "off"}.`;
-  }
+  const isChat = modeSelectEl.value === "chat";
+  streamWrapEl.hidden = !isChat;
+  if (!isChat) streamToggleEl.checked = false;
+  modeHintEl.textContent = MODE_HINTS[modeSelectEl.value];
 }
 
 function setBusy(flag) {
@@ -169,15 +167,39 @@ function cleanAssistantReply(text) {
   return deduped.join("\n").trim();
 }
 
-function renderAssistantReply(targetEl, text) {
-  const cleaned = cleanAssistantReply(text || "No response content.");
-  targetEl.className = "bubble assistant";
-  targetEl.textContent = cleaned || "No response content.";
+function describeSource(model) {
+  if (!model) return "From the website's pages";
+  return model === "templates" ? "Written from your account data" : `Chosen from your account by ${model}`;
+}
 
-  const next = targetEl.nextElementSibling;
-  if (next && next.classList?.contains("expand-btn")) {
-    next.remove();
+function renderAssistantReply(targetEl, text, source) {
+  const lines = cleanAssistantReply(text).split("\n").filter((line) => line.trim());
+  targetEl.className = "bubble assistant";
+  targetEl.replaceChildren();
+  if (!lines.length) lines.push("Rebot returned an empty answer. Try asking in a different way.");
+
+  for (const line of lines) {
+    const fact = line.match(FACT_LABEL);
+    const row = document.createElement("p");
+    if (fact) {
+      const label = document.createElement("span");
+      label.className = fact[1] === "Suggestion" ? "fact-label suggestion" : "fact-label";
+      label.textContent = fact[1];
+      row.className = "fact";
+      row.append(label, fact[2]);
+    } else {
+      row.textContent = line.startsWith("- ") ? line.slice(2) : line;
+      if (line.startsWith("- ")) row.className = "item";
+    }
+    targetEl.append(row);
   }
+
+  if (source) {
+    const note = document.createElement("small");
+    note.textContent = source;
+    targetEl.append(note);
+  }
+  messagesEl.scrollTop = messagesEl.scrollHeight;
 }
 
 function buildResearchReply(data) {
@@ -201,9 +223,14 @@ function buildResearchReply(data) {
   return [summary, `\n\nActions:\n- ${recommendations.join("\n- ")}`].join("").trim();
 }
 
+// Auto mode may answer from the website, which the API marks with this warning.
+function answerModel(response) {
+  return response?.warnings?.includes("auto_routed_v2") ? null : response?.usage?.model || "templates";
+}
+
 function resetChat() {
   messagesEl.innerHTML = "";
-  addBubble("assistant", "Hello. Log in and ask me anything about your tenant data.");
+  addBubble("assistant", "Ask about your spending, your score or what to do next. I only see your own account.");
 }
 
 function buildResearchContextPayload() {
@@ -418,16 +445,19 @@ async function sendResearch(text) {
   return response.json();
 }
 
-loginBtn.addEventListener("click", async () => {
+loginFormEl.addEventListener("submit", async (event) => {
+  event.preventDefault();
   showError("");
   try {
     setBusy(true);
     await login();
+    resetChat();
   } catch (error) {
     showError(String(error.message || error));
   } finally {
     setBusy(false);
     updateModeUI();
+    if (state.profile) messageInputEl.focus();
   }
 });
 
@@ -453,28 +483,28 @@ composerEl.addEventListener("submit", async (event) => {
   const text = messageInputEl.value.trim();
   if (!text) return;
   if (!state.profile) {
-    showError("Please login before sending a message.");
+    showError("Sign in before sending a message.");
     return;
   }
 
   showError("");
   addBubble("user", text);
   messageInputEl.value = "";
-  const typingBubble = addBubble("assistant typing", "Thinking...");
+  const typingBubble = addBubble("assistant typing", "Checking your account");
 
   try {
     setBusy(true);
     if (modeSelectEl.value === "research") {
       const data = await sendResearch(text);
       const reply = buildResearchReply(data);
-      renderAssistantReply(typingBubble, reply);
+      renderAssistantReply(typingBubble, reply, describeSource());
       return;
     }
 
     if (modeSelectEl.value === "auto") {
       const response = await sendChat(text, true);
-      const reply = response?.message?.content || "No response content.";
-      renderAssistantReply(typingBubble, reply);
+      const reply = response?.message?.content || "";
+      renderAssistantReply(typingBubble, reply, describeSource(answerModel(response)));
       return;
     }
 
@@ -482,27 +512,22 @@ composerEl.addEventListener("submit", async (event) => {
       typingBubble.className = "bubble assistant";
       typingBubble.textContent = "";
       let accum = "";
-      await sendChatStream(text, (delta) => {
+      const completed = await sendChatStream(text, (delta) => {
         accum = accum ? `${accum} ${delta}` : delta;
         typingBubble.textContent = accum;
         messagesEl.scrollTop = messagesEl.scrollHeight;
       });
-      if (!typingBubble.textContent.trim()) {
-        typingBubble.textContent = "No response content.";
-      } else {
-        renderAssistantReply(typingBubble, typingBubble.textContent);
-      }
+      renderAssistantReply(typingBubble, completed?.message?.content || accum, describeSource(answerModel(completed)));
       return;
     }
 
     const response = await sendChat(text);
-    const reply = response?.message?.content || "No response content.";
-    renderAssistantReply(typingBubble, reply);
+    const reply = response?.message?.content || "";
+    renderAssistantReply(typingBubble, reply, describeSource(answerModel(response)));
   } catch (error) {
     typingBubble.remove();
     showError(String(error.message || error));
-    addBubble("assistant", "I could not process that request. Please try again.");
-  } finally {
+      } finally {
     setBusy(false);
     updateModeUI();
   }
@@ -523,17 +548,12 @@ presetSelectEl.addEventListener("change", () => {
   applyPresetSelection();
 });
 
-streamToggleEl.addEventListener("change", () => {
-  if (modeSelectEl.value === "chat") {
-    modeHintEl.textContent = `Current mode: V1 Chat. Streaming ${streamToggleEl.checked ? "on" : "off"}.`;
-  }
-});
-
 quickPromptEls.forEach((el) => {
   el.addEventListener("click", () => {
     const prompt = el.getAttribute("data-prompt") || "";
+    if (state.isBusy) return;
     messageInputEl.value = prompt;
-    messageInputEl.focus();
+    composerEl.requestSubmit();
   });
 });
 

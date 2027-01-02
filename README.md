@@ -2,6 +2,16 @@
 
 A production-oriented, tenant-aware chatbot backend built with FastAPI. The service supports JWT authentication, account-scoped responses, SQL Server integration, configurable runtime behavior per tenant, and a browser-based tester for fast validation.
 
+![Rebot answering "How can I save money?" with three suggestions from the account](docs/images/chat.png)
+
+<details>
+<summary>Sign-in page and phone view</summary>
+
+<img src="docs/images/sign-in.png" alt="Rebot sign-in page with the demo account filled in" width="640" />
+<img src="docs/images/chat-phone.png" alt="Rebot chat on a phone" width="260" />
+
+</details>
+
 ## Core Capabilities
 
 - Multi-tenant chat API with strict tenant/user scope enforcement
@@ -98,7 +108,7 @@ curl localhost:8000/v1/chat -H "Authorization: Bearer $TOKEN" -H "Content-Type: 
   -d '{"message": {"role": "user", "content": "how can I save money?"}}'
 ```
 
-Signing in on the chat page needs SQL Server with the seeded users.
+Or open `http://127.0.0.1:8000/chatbot`, where a demo account is filled in. Demo accounts work only in development and only when no database is set. With SQL Server, sign in as one of the seeded users.
 
 5. Open:
 
@@ -108,10 +118,10 @@ Signing in on the chat page needs SQL Server with the seeded users.
 
 Frontend chatbot highlights:
 
-- Mode switcher for `Auto`, `V1 Chat`, and `V2 Research`
-- Quick-prompt chips for fast testing
-- Streaming support for V1 mode
-- Cleaner assistant rendering with duplicate-bullet cleanup
+- Every reply says whether a model or a template produced it
+- Example questions that send with one click
+- A choice of answering from the account, the website or whichever fits
+- Optional streaming, and a layout that works on phones
 
 ## Instant Website Integration (No Manual Question-Time URL Setup)
 
